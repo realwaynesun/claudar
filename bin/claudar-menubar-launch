@@ -1,0 +1,2 @@
+#!/bin/bash
+/opt/homebrew/bin/node /Users/waynesun/claudar/node_modules/electron/cli.js /Users/waynesun/claudar/dist/menubar/main.js

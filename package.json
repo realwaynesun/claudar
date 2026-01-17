@@ -4,26 +4,40 @@
   "description": "Radar for Claude Code sessions - monitor multiple terminals",
   "main": "dist/index.js",
   "bin": {
-    "claudar": "./bin/claudar"
+    "claudar": "./bin/claudar",
+    "claudar-menubar": "./bin/claudar-menubar"
   },
   "scripts": {
     "build": "tsc",
+    "build:menubar": "tsc && npm run copy:menubar-assets",
+    "copy:menubar-assets": "cp src/menubar/renderer/index.html dist/menubar/renderer/",
     "start": "node dist/index.js",
+    "menubar": "npm run build:menubar && electron dist/menubar/main.js",
     "dev": "ts-node src/index.ts",
     "watch": "tsc -w"
   },
-  "keywords": ["claude", "monitor", "tui", "radar"],
+  "keywords": [
+    "claude",
+    "monitor",
+    "tui",
+    "radar",
+    "menubar",
+    "electron"
+  ],
   "author": "",
   "license": "MIT",
   "dependencies": {
     "blessed": "^0.1.81",
     "chalk": "^4.1.2",
     "chokidar": "^3.6.0",
-    "commander": "^12.1.0"
+    "commander": "^12.1.0",
+    "electron": "^34.5.8",
+    "menubar": "^9.5.2"
   },
   "devDependencies": {
     "@types/blessed": "^0.1.25",
     "@types/node": "^20.11.0",
+    "electron-builder": "^26.4.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.3.3"
   }

@@ -3,8 +3,8 @@ import { SessionState, JsonlMessage } from '../types/session';
 import { readLastLines, parseJsonlLine, getFileModTime, isRecentlyModified } from '../utils/jsonl';
 
 export class StateDetector {
-  private readonly debugActivityThreshold = 30; // seconds - debug file activity threshold
-  private readonly activeThreshold = 60; // seconds - considered running/active
+  private readonly debugActivityThreshold = 10; // seconds - debug file activity threshold
+  private readonly activeThreshold = 15; // seconds - considered running/active
   private readonly waitingThreshold = 300; // 5 minutes - considered waiting
 
   // Quick state detection based only on file modification times (fast)

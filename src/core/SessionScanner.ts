@@ -144,7 +144,7 @@ export class SessionScanner {
     const projectName = getProjectName(entry.project);
     const debugPath = path.join(this.debugDir, `${entry.sessionId}.txt`);
 
-    // Quick state detection (without reading full file)
+    // Quick state detection for performance, full detection only when window is open
     const state = this.stateDetector.detectStateQuick(jsonlPath, debugPath);
 
     return {
