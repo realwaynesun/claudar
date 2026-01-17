@@ -1,6 +1,8 @@
 import { menubar } from 'menubar';
 import { app, ipcMain, nativeImage, Menu } from 'electron';
 import * as path from 'path';
+import * as os from 'os';
+import * as chokidar from 'chokidar';
 import { SessionScanner } from '../core/SessionScanner';
 import { SessionLauncher } from '../core/SessionLauncher';
 import { SessionInfo, SessionState } from '../types/session';
@@ -14,7 +16,6 @@ const launcher = new SessionLauncher();
 const iconDir = path.join(__dirname, 'icons');
 
 // Load tray icons from files
-// For macOS, using Template suffix makes it adapt to dark/light mode
 const normalIconPath = path.join(iconDir, 'trayTemplate.png');
 const alertIconPath = path.join(iconDir, 'tray-alert.png');
 
@@ -45,13 +46,23 @@ const mb = menubar({
   showDockIcon: false
 });
 
-let refreshInterval: NodeJS.Timeout | null = null;
+let watcher: chokidar.FSWatcher | null = null;
+let debounceTimer: NodeJS.Timeout | null = null;
+let fallbackInterval: NodeJS.Timeout | null = null;
 
 mb.on('ready', () => {
   console.log('Claudar menubar is ready');
 
-  // Start session refresh
-  startSessionRefresh();
+  // Start watching for file changes
+  startFileWatcher();
+
+  // Fallback refresh every 10 seconds
+  fallbackInterval = setInterval(() => {
+    refreshSessions();
+  }, 10000);
+
+  // Initial refresh
+  refreshSessions();
 
   // Set up context menu for right-click
   mb.tray.on('right-click', () => {
@@ -69,18 +80,49 @@ mb.on('show', () => {
   refreshSessions();
 });
 
-mb.on('hide', () => {
-  // Continue background refresh even when hidden
-});
+function startFileWatcher(): void {
+  const claudeDir = path.join(os.homedir(), '.claude');
+  const watchPaths = [
+    path.join(claudeDir, 'projects'),
+    path.join(claudeDir, 'debug')
+  ];
 
-function startSessionRefresh(): void {
-  // Refresh every 3 seconds (reduce CPU usage)
-  refreshInterval = setInterval(() => {
+  watcher = chokidar.watch(watchPaths, {
+    persistent: true,
+    ignoreInitial: true,
+    depth: 2,
+    // Only watch .jsonl and .txt files
+    ignored: (filePath: string) => {
+      const ext = path.extname(filePath);
+      if (ext && ext !== '.jsonl' && ext !== '.txt') return true;
+      return false;
+    },
+    // Use polling with longer interval for less CPU
+    usePolling: false,
+    // Debounce file change events
+    awaitWriteFinish: {
+      stabilityThreshold: 100,
+      pollInterval: 50
+    }
+  });
+
+  watcher.on('change', () => {
+    debouncedRefresh();
+  });
+
+  watcher.on('add', () => {
+    debouncedRefresh();
+  });
+}
+
+// Debounce refresh to avoid too many updates
+function debouncedRefresh(): void {
+  if (debounceTimer) {
+    clearTimeout(debounceTimer);
+  }
+  debounceTimer = setTimeout(() => {
     refreshSessions();
-  }, 3000);
-
-  // Initial refresh
-  refreshSessions();
+  }, 200); // 200ms debounce
 }
 
 function refreshSessions(): void {
@@ -140,7 +182,6 @@ ipcMain.on('quit', () => {
 });
 
 function openTUI(): void {
-  // Launch claudar TUI in a new terminal
   const script = `
     tell application "Terminal"
       activate
@@ -157,7 +198,13 @@ function openTUI(): void {
 
 // Clean up on quit
 app.on('will-quit', () => {
-  if (refreshInterval) {
-    clearInterval(refreshInterval);
+  if (watcher) {
+    watcher.close();
+  }
+  if (debounceTimer) {
+    clearTimeout(debounceTimer);
+  }
+  if (fallbackInterval) {
+    clearInterval(fallbackInterval);
   }
 });
